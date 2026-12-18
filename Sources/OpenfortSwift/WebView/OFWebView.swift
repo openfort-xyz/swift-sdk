@@ -38,25 +38,18 @@ internal class OFWebView: WKWebView {
             userContentController.addScriptMessageHandler(authHandler, contentWorld: .page, name: "authHandler")
         }
         
-        func addScript(named name: String, injectionTime: WKUserScriptInjectionTime) {
-            if let scriptPath = Bundle.module.path(forResource: name, ofType: "js"),
-               let scriptData = FileManager.default.contents(atPath: scriptPath),
-               let scriptContent = String(data: scriptData, encoding: .utf8) {
-                let userScript = WKUserScript(source: scriptContent, injectionTime: injectionTime, forMainFrameOnly: false)
-                userContentController.addUserScript(userScript)
-            }
-        }
-        
-        // openfort must be available before openfort-sync runs, hence earlier injection for the first three scripts
-        addScript(named: "storage", injectionTime: .atDocumentStart)
-        addScript(named: "securestorage", injectionTime: .atDocumentStart)
-        addScript(named: "openfort", injectionTime: .atDocumentStart)
-        addScript(named: "utils", injectionTime: .atDocumentStart)
-        addScript(named: "openfort-sync", injectionTime: .atDocumentStart)
+        // Inject the compiled-in secure storage bridge into all frames (including the embedded iframe).
+        // Main-frame scripts (storage.js, openfort.js, utils.js, openfort-sync.js) load via <script> tags in index.html.
+        let secureStorageScript = WKUserScript(
+            source: OFSecureStorageScript.source,
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: false
+        )
+        userContentController.addUserScript(secureStorageScript)
 
         let script = OFConfig.openfortSyncScript(provider: provider)
-        let userScript = WKUserScript(source: script, injectionTime: .atDocumentEnd, forMainFrameOnly: false)
-            userContentController.addUserScript(userScript)
+        let userScript = WKUserScript(source: script, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
+        userContentController.addUserScript(userScript)
         
 
         // Configure the web view

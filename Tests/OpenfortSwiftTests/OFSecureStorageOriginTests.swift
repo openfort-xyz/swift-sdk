@@ -128,3 +128,12 @@ func configEscapesStringLiteralsAndExtractsIframeOrigin() throws {
     #expect(base["publishableKey"] as? String == "pk_test_'alert(1)'")
     #expect(overrides["iframeUrl"] as? String == "https://custom.openfort.dev:8443/embed?foo=1")
 }
+
+@Test
+func compiledSecureStorageScriptMatchesResourceFile() throws {
+    let scriptURL = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("Sources/OpenfortSwift/Resources/securestorage.js")
+    let fileContent = try String(contentsOf: scriptURL, encoding: .utf8)
+    #expect(OFSecureStorageScript.source.trimmingCharacters(in: .whitespacesAndNewlines) == fileContent.trimmingCharacters(in: .whitespacesAndNewlines))
+}
