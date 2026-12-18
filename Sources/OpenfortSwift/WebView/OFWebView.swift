@@ -39,8 +39,9 @@ internal class OFWebView: WKWebView {
         }
         
         func addScript(named name: String, injectionTime: WKUserScriptInjectionTime) {
-            if let scriptPath = Bundle.module.url(forResource: name, withExtension: "js"),
-               let scriptContent = try? String(contentsOf: scriptPath) {
+            if let scriptPath = Bundle.module.path(forResource: name, ofType: "js"),
+               let scriptData = FileManager.default.contents(atPath: scriptPath),
+               let scriptContent = String(data: scriptData, encoding: .utf8) {
                 let userScript = WKUserScript(source: scriptContent, injectionTime: injectionTime, forMainFrameOnly: false)
                 userContentController.addUserScript(userScript)
             }

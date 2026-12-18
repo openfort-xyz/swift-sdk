@@ -25,23 +25,49 @@ internal struct OFConfig: Codable {
         }
     }
 
+    static func jsStringLiteral(_ value: String) -> String {
+        guard let data = try? JSONEncoder().encode(value),
+              let encoded = String(data: data, encoding: .utf8) else {
+            return "\"\""
+        }
+        return encoded
+    }
+
+    static func originString(from urlString: String?) -> String? {
+        guard let raw = urlString, !raw.isEmpty,
+              let components = URLComponents(string: raw),
+              let scheme = components.scheme?.lowercased(),
+              scheme == "https" || scheme == "http",
+              let host = components.host?.lowercased(), !host.isEmpty else {
+            return nil
+        }
+        if let port = components.port {
+            return "\(scheme)://\(host):\(port)"
+        }
+        return "\(scheme)://\(host)"
+    }
+
     static func openfortSyncScript(provider: String? = nil) -> String {
         guard let config = loadFromMainBundle() else {
             print("OFConfig not loaded")
             return ""
         }
 
+        return openfortSyncScript(config: config, provider: provider)
+    }
+
+    static func openfortSyncScript(config: OFConfig, provider: String? = nil) -> String {
         let debugValue = config.debug ?? false
 
         var overrides: [String] = []
         if let iframeURL = config.iframeUrl, !iframeURL.isEmpty {
-            overrides.append("                iframeUrl: '\(iframeURL)',")
+            overrides.append("                iframeUrl: \(jsStringLiteral(iframeURL)),")
         }
         if let shieldURL = config.shieldUrl, !shieldURL.isEmpty {
-            overrides.append("                shieldUrl: '\(shieldURL)',")
+            overrides.append("                shieldUrl: \(jsStringLiteral(shieldURL)),")
         }
         if let backendURL = config.backendUrl, !backendURL.isEmpty {
-            overrides.append("                backendUrl: '\(backendURL)',")
+            overrides.append("                backendUrl: \(jsStringLiteral(backendURL)),")
         }
         overrides.append("                storage: storage,")
 
@@ -49,7 +75,7 @@ internal struct OFConfig: Codable {
         if let providerStr = provider {
             thirdPartyAuthBlock = """
                 thirdPartyAuth: {
-                    provider: '\(providerStr)',
+                    provider: \(jsStringLiteral(providerStr)),
                     getAccessToken: async () => {
                       try {
                         console.log('----- Requesting access token from native auth -----');
@@ -68,9 +94,17 @@ internal struct OFConfig: Codable {
         // Get native app identifier (bundle identifier)
         let nativeAppIdentifier = Bundle.main.bundleIdentifier ?? "unknown"
 
+        let allowedOriginStatement: String
+        if let origin = originString(from: config.iframeUrl) {
+            allowedOriginStatement = "window.__ofAllowedOrigin = \(jsStringLiteral(origin));"
+        } else {
+            allowedOriginStatement = ""
+        }
+
         // JS helper for bridge
         let authBridgeHelper = """
             (function () {
+              \(allowedOriginStatement)
               window.__ofAuthBridgeRequest = (eventName) => {
                 const handler = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.authHandler;
                 if (!handler || typeof handler.postMessage !== 'function') {
@@ -98,11 +132,11 @@ internal struct OFConfig: Codable {
             const storage = new KeychainStorage();
             const openfort = new Openfort({
                 baseConfiguration: {
-                    publishableKey: '\(config.openfortPublishableKey)',
-                    nativeAppIdentifier: '\(nativeAppIdentifier)',
+                    publishableKey: \(jsStringLiteral(config.openfortPublishableKey)),
+                    nativeAppIdentifier: \(jsStringLiteral(nativeAppIdentifier)),
                 },
                 shieldConfiguration: {
-                    shieldPublishableKey: '\(config.shieldPublishableKey)',
+                    shieldPublishableKey: \(jsStringLiteral(config.shieldPublishableKey)),
                     debug: \(debugValue ? "true" : "false")
                 },
                 overrides: {

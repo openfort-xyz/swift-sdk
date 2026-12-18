@@ -36,12 +36,31 @@ window.shouldUseAppBackedStorage = true;
     );
   }
 
+  const ALLOWED_ORIGINS = [
+    'https://embed.openfort.io',
+    'https://iframe.openfort.xyz',
+    'https://embed.openfort.xyz',
+  ];
+
   // Listen for requests from the Openfort lib (posted via window.postMessage)
-    // Listen for requests from the Openfort lib (posted via window.postMessage)
-    window.addEventListener(
-      'message',
-      (evt) => {
-        const raw = evt && evt.data;
+  window.addEventListener(
+    'message',
+    (evt) => {
+      if (!evt) return;
+      const configuredOrigin =
+        typeof window.__ofAllowedOrigin === 'string' && window.__ofAllowedOrigin.length > 0
+          ? window.__ofAllowedOrigin
+          : null;
+      const isSameWindow = evt.source === window && evt.origin === window.location.origin;
+      const isAllowedIframeOrigin =
+        evt.origin !== 'null' &&
+        (ALLOWED_ORIGINS.includes(evt.origin) ||
+          (configuredOrigin !== null && evt.origin === configuredOrigin));
+      if (!isSameWindow && !isAllowedIframeOrigin) {
+        return;
+      }
+
+      const raw = evt.data;
         const msg =
           typeof raw === 'string'
             ? (() => {
